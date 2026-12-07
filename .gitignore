@@ -9,6 +9,7 @@ app
 # Environment & local files
 .env
 .env.local
+.local-bridge-sync.json
 *.log
 
 # OS & Editor files
