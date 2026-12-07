@@ -400,18 +400,26 @@ export default function App() {
     }
   }, [data]);
 
+  const isApplyingRemoteRef = useRef(false);
+  const localRevisionRef = useRef(0);
+  const pushedRevisionRef = useRef(0);
+
   // Real-time Cloud 2-Way Sync Listener (PC <-> Mobile via Firebase Firestore)
   useEffect(() => {
     const unsubscribe = subscribeToCloudBuildingData(
-      ({ data: remoteData, syncLogs: remoteLogs }) => {
-        if (remoteData) {
-          setData(remoteData);
-          dataRef.current = remoteData;
-          persistDataToDisk(remoteData);
-        }
+      ({ data: remoteData, isOwnEcho, syncLogs: remoteLogs }) => {
         if (Array.isArray(remoteLogs) && remoteLogs.length > 0) {
           setSyncLogs(remoteLogs);
         }
+
+        // Never overwrite local unsaved/in-flight changes or own echoed writes
+        if (isOwnEcho || !remoteData) return;
+        if (localRevisionRef.current > pushedRevisionRef.current) return;
+
+        isApplyingRemoteRef.current = true;
+        setData(remoteData);
+        dataRef.current = remoteData;
+        persistDataToDisk(remoteData);
       },
       (status) => {
         setCloudStatus(status);
@@ -423,16 +431,30 @@ export default function App() {
     };
   }, []);
 
-  // Debounced Auto-Push to Cloud when state updates
+  // Debounced Auto-Push to Cloud when state updates locally
   const isInitialMount = useRef(true);
   useEffect(() => {
     if (isInitialMount.current) {
       isInitialMount.current = false;
       return;
     }
-    const timer = setTimeout(() => {
-      pushDataToCloud(data, 'Record Updated', 'Data automatically synced to cloud');
-    }, 1500);
+
+    // Do not echo back updates that just arrived from Firestore
+    if (isApplyingRemoteRef.current) {
+      isApplyingRemoteRef.current = false;
+      return;
+    }
+
+    const revAtEdit = ++localRevisionRef.current;
+    const timer = setTimeout(async () => {
+      try {
+        await pushDataToCloud(data, 'Record Updated', 'Data automatically synced to cloud');
+      } finally {
+        if (revAtEdit > pushedRevisionRef.current) {
+          pushedRevisionRef.current = revAtEdit;
+        }
+      }
+    }, 800);
     return () => clearTimeout(timer);
   }, [data]);
 
