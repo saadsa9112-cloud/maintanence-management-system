@@ -47,6 +47,9 @@ let appInstance = null;
 let firestoreInstance = null;
 let unsubscribeSnapshot = null;
 
+// Unique per-tab session ID to prevent self-echo snapshots from overwriting local state
+export const CLIENT_SESSION_ID = `client_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+
 /**
  * Retrieves the stored or environment Firebase configuration
  */
@@ -174,13 +177,21 @@ export function subscribeToCloudBuildingData(onRemoteUpdate, onSyncStatusChange)
   unsubscribeSnapshot = onSnapshot(
     buildingDocRef,
     (snapshot) => {
+      // Ignore local optimistic cache writes; only react to confirmed server/remote snapshots
+      if (snapshot.metadata.hasPendingWrites) {
+        return;
+      }
+
       if (snapshot.exists()) {
         const cloudPayload = snapshot.data();
         if (cloudPayload && cloudPayload.data) {
           if (onSyncStatusChange) onSyncStatusChange('synced');
+
+          const isOwnEcho = cloudPayload.lastModifiedClientId === CLIENT_SESSION_ID;
           if (onRemoteUpdate) {
             onRemoteUpdate({
-              data: cloudPayload.data,
+              data: isOwnEcho ? null : cloudPayload.data,
+              isOwnEcho,
               lastModifiedDevice: cloudPayload.lastModifiedDevice || null,
               lastModifiedAt: cloudPayload.lastModifiedAt || null,
               syncLogs: cloudPayload.syncLogs || []
@@ -221,17 +232,19 @@ export async function pushDataToCloud(fullData, actionTitle = 'Data Updated', ac
 
   try {
     const buildingDocRef = doc(db, 'buildings', 'al_mustafa_heights');
+    // Strip any undefined values so Firestore setDoc never rejects nested objects
+    const cleanData = JSON.parse(JSON.stringify(fullData));
     
-    // Merge cloud syncLogs if available
     const payload = {
-      data: fullData,
+      data: cleanData,
       lastModifiedAt: new Date().toISOString(),
+      lastModifiedClientId: CLIENT_SESSION_ID,
       lastModifiedDevice: currentDevice,
       syncLogs: updatedLogs.slice(0, 50),
       serverUpdated: serverTimestamp()
     };
 
-    await setDoc(buildingDocRef, payload, { merge: true });
+    await setDoc(buildingDocRef, payload);
     return { success: true, mode: 'cloud_synced', log: newLog };
   } catch (error) {
     console.error('Failed to push data to Firestore:', error);
