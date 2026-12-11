@@ -156,6 +156,15 @@ export default function Navbar({
                 </button>
               )}
 
+              {/* Quick New Month Button */}
+              <button
+                onClick={onOpenNewMonthModal}
+                className="w-7 h-7 rounded-lg bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition cursor-pointer ml-0.5 shadow-2xs"
+                title="Create New Month"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+
               {/* Dropdown Menu for Months */}
               {isMonthDropdownOpen && (
                 <div className="absolute top-full mt-2 start-1/2 -translate-x-1/2 w-72 sm:w-80 bg-white border border-slate-200 rounded-2xl shadow-xl p-3 z-50 animate-in fade-in duration-150 space-y-2">
@@ -275,28 +284,6 @@ export default function Navbar({
                 {cloudStatus === 'synced' && (
                   <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 border border-white" />
                 )}
-              </button>
-            )}
-
-            {/* New Month Button (Desktop) */}
-            <button
-              onClick={onOpenNewMonthModal}
-              className="hidden sm:flex bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-1.5 px-3 rounded-xl transition items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
-              title="Create next month maintenance sheet"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>+ New Month</span>
-            </button>
-
-            {/* Export Excel Button (Desktop) */}
-            {onExportExcel && (
-              <button
-                onClick={onExportExcel}
-                className="hidden lg:flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold text-xs py-1.5 px-3 rounded-xl transition cursor-pointer shadow-2xs"
-                title="Export current month to Excel"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Export</span>
               </button>
             )}
 

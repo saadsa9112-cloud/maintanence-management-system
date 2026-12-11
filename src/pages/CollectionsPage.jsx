@@ -933,41 +933,71 @@ export default function CollectionsPage({
       </div>
 
       {/* Live Financial Reconciliation Bar (Connected directly with Expenses) */}
-      <div className="erp-card-dark rounded-2xl p-4 sm:p-6 text-white shadow-xl border border-slate-800 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 sm:gap-4">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 w-full lg:w-auto">
-          <div className="bg-slate-900/80 p-2.5 sm:p-3 rounded-xl border border-slate-800">
-            <span className="text-[10px] text-slate-400 block font-semibold uppercase tracking-wider">{t.totalCollections} (MR)</span>
-            <span className="text-sm sm:text-base font-bold font-mono text-emerald-400">
-              Rs. {totalPaid.toLocaleString('en-US')}
-            </span>
+      <div className="erp-card-dark rounded-2xl p-4 sm:p-6 text-white shadow-xl border border-slate-800 space-y-3">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 w-full lg:w-auto">
+            <div className="bg-slate-900/80 p-2.5 sm:p-3 rounded-xl border border-slate-800">
+              <span className="text-[10px] text-slate-400 block font-semibold uppercase tracking-wider">{t.totalCollections} (MR)</span>
+              <span className="text-sm sm:text-base font-bold font-mono text-emerald-400">
+                Rs. {totalPaid.toLocaleString('en-US')}
+              </span>
+            </div>
+            <div className="bg-slate-900/80 p-2.5 sm:p-3 rounded-xl border border-slate-800">
+              <span className="text-[10px] text-slate-400 block font-semibold uppercase tracking-wider">{t.previousSavings}</span>
+              <span className="text-sm sm:text-base font-bold font-mono text-slate-200">
+                Rs. {Number(prevSavings).toLocaleString('en-US')}
+              </span>
+            </div>
+            <div className="bg-slate-900/80 p-2.5 sm:p-3 rounded-xl border border-slate-800">
+              <span className="text-[10px] text-slate-400 block font-semibold uppercase tracking-wider">{t.totalExpenses}</span>
+              <span className="text-sm sm:text-base font-bold font-mono text-rose-400">
+                Rs. {totalExpenses.toLocaleString('en-US')}
+              </span>
+            </div>
+            <div className="bg-slate-900/80 p-2.5 sm:p-3 rounded-xl border border-slate-800">
+              <span className="text-[10px] text-slate-400 block font-semibold uppercase tracking-wider">{t.netSavings}</span>
+              <span className={`text-sm sm:text-base font-bold font-mono ${closingBalance >= 0 ? 'text-blue-300' : 'text-rose-400'}`}>
+                Rs. {closingBalance.toLocaleString('en-US')}
+              </span>
+            </div>
           </div>
-          <div className="bg-slate-900/80 p-2.5 sm:p-3 rounded-xl border border-slate-800">
-            <span className="text-[10px] text-slate-400 block font-semibold uppercase tracking-wider">{t.previousSavings}</span>
-            <span className="text-sm sm:text-base font-bold font-mono text-slate-200">
-              Rs. {Number(prevSavings).toLocaleString('en-US')}
-            </span>
-          </div>
-          <div className="bg-slate-900/80 p-2.5 sm:p-3 rounded-xl border border-slate-800">
-            <span className="text-[10px] text-slate-400 block font-semibold uppercase tracking-wider">{t.totalExpenses}</span>
-            <span className="text-sm sm:text-base font-bold font-mono text-rose-400">
-              Rs. {totalExpenses.toLocaleString('en-US')}
-            </span>
-          </div>
-          <div className="bg-slate-900/80 p-2.5 sm:p-3 rounded-xl border border-slate-800">
-            <span className="text-[10px] text-slate-400 block font-semibold uppercase tracking-wider">{t.netSavings}</span>
-            <span className={`text-sm sm:text-base font-bold font-mono ${closingBalance >= 0 ? 'text-blue-300' : 'text-rose-400'}`}>
-              Rs. {closingBalance.toLocaleString('en-US')}
-            </span>
-          </div>
+
+          <button
+            onClick={() => onNavigate('expenses')}
+            className="w-full lg:w-auto bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2 sm:py-2.5 px-4 rounded-xl text-xs sm:text-sm transition flex items-center justify-center gap-1.5 shadow-sm shrink-0 cursor-pointer"
+          >
+            <Receipt className="w-4 h-4" />
+            <span>{lang === 'ur' ? 'اخراجات درج کریں ➡️' : lang === 'roman' ? 'Ikhrajat Page Par Jayein ➡️' : 'Add / View Expenses ➡️'}</span>
+          </button>
         </div>
 
-        <button
-          onClick={() => onNavigate('expenses')}
-          className="w-full lg:w-auto bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2 sm:py-2.5 px-4 rounded-xl text-xs sm:text-sm transition flex items-center justify-center gap-1.5 shadow-sm shrink-0 cursor-pointer"
-        >
-          <Receipt className="w-4 h-4" />
-          <span>{lang === 'ur' ? 'اخراجات درج کریں ➡️' : lang === 'roman' ? 'Ikhrajat Page Par Jayein ➡️' : 'Add / View Expenses ➡️'}</span>
-        </button>
+        {/* Recovery Progress Bar */}
+        {(() => {
+          const activeCount = paidFlats.length + unpaidFlats.length;
+          const pct = activeCount > 0 ? Math.round((paidFlats.length / activeCount) * 100) : 0;
+          return (
+            <div className="pt-2 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center justify-between sm:justify-start gap-3">
+                <span className="text-slate-400 font-semibold">
+                  Monthly Recovery: <strong className="text-emerald-400">{pct}%</strong> ({paidFlats.length}/{activeCount} Flats Cleared)
+                </span>
+                {unpaidFlats.length > 0 && (
+                  <span className="text-rose-400 font-bold">
+                    • {unpaidFlats.length} Pending (Rs. {totalArrears.toLocaleString('en-US')})
+                  </span>
+                )}
+              </div>
+              <div className="w-full sm:w-56 h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    pct === 100 ? 'bg-emerald-500' : pct >= 70 ? 'bg-blue-500' : 'bg-amber-500'
+                  }`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Lock Status Banner */}
