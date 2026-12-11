@@ -49,7 +49,7 @@ export const INITIAL_VENDORS = [
   { id: 'v_6', name: 'کے الیکٹرک بلنگ', role: 'Electricity Utility (بجلی بل)', phone: '118', rate: 'Variable', note: 'Common area building electric meter' }
 ];
 
-import { CheckCircle2, FileText, FileSpreadsheet, Download, Cloud, X, Lock } from 'lucide-react';
+import { CheckCircle2, FileText, FileSpreadsheet, Download, X, Lock } from 'lucide-react';
 
 const DATA_STORAGE_KEY = 'almustafa_maint_erp_v3';
 const BACKUP_STORAGE_KEY = 'almustafa_maint_erp_v3_backup';
@@ -321,7 +321,6 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [backupReminder, setBackupReminder] = useState(() => checkBackupReminderStatus());
   const [dismissReminder, setDismissReminder] = useState(false);
-  const [hasPendingBridgeSync, setHasPendingBridgeSync] = useState(false);
   const [isFinalizeExportModalOpen, setIsFinalizeExportModalOpen] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -403,16 +402,8 @@ export default function App() {
   }, [data]);
 
   const isApplyingRemoteRef = useRef(false);
-  const skipNextCloudPushRef = useRef(false);
-  const hasPendingBridgeSyncRef = useRef(false);
-  const lastImportedBridgeAtRef = useRef(0);
   const localRevisionRef = useRef(0);
   const pushedRevisionRef = useRef(0);
-
-  // Sync ref with state
-  useEffect(() => {
-    hasPendingBridgeSyncRef.current = hasPendingBridgeSync;
-  }, [hasPendingBridgeSync]);
 
   // Real-time Cloud 2-Way Sync Listener (PC <-> Mobile via Firebase Firestore)
   useEffect(() => {
@@ -422,9 +413,8 @@ export default function App() {
           setSyncLogs(remoteLogs);
         }
 
-        // Never overwrite local unsaved/in-flight changes, pending bridge imports, or own echoed writes
+        // Never overwrite local unsaved/in-flight changes or own echoed writes
         if (isOwnEcho || !remoteData) return;
-        if (hasPendingBridgeSyncRef.current) return;
         if (localRevisionRef.current > pushedRevisionRef.current) return;
 
         isApplyingRemoteRef.current = true;
@@ -442,46 +432,6 @@ export default function App() {
     };
   }, []);
 
-  // Local Bridge Listener: auto-imports entries saved in "Original" (local offline folder)
-  // without auto-pushing to Firebase until the user clicks Sync.
-  useEffect(() => {
-    if (!import.meta.env?.DEV) return;
-
-    let cancelled = false;
-    const pullFromOriginalBridge = async () => {
-      try {
-        const res = await fetch('/__local-bridge/pull');
-        if (!res.ok) return;
-        const payload = await res.json();
-        if (
-          !cancelled &&
-          payload &&
-          payload.pendingSync &&
-          payload.data &&
-          payload.updatedAt > lastImportedBridgeAtRef.current
-        ) {
-          lastImportedBridgeAtRef.current = payload.updatedAt;
-          skipNextCloudPushRef.current = true;
-          hasPendingBridgeSyncRef.current = true;
-          setHasPendingBridgeSync(true);
-          setData(payload.data);
-          dataRef.current = payload.data;
-          persistDataToDisk(payload.data);
-          showToast('Original se nayi entry auto-add ho gayi! Database update karne ke liye Sync dabayein 📥');
-        }
-      } catch (e) {
-        // Bridge only available when running local Vite dev server
-      }
-    };
-
-    pullFromOriginalBridge();
-    const interval = setInterval(pullFromOriginalBridge, 3000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, []);
-
   // Debounced Auto-Push to Cloud when state updates locally
   const isInitialMount = useRef(true);
   useEffect(() => {
@@ -493,12 +443,6 @@ export default function App() {
     // Do not echo back updates that just arrived from Firestore
     if (isApplyingRemoteRef.current) {
       isApplyingRemoteRef.current = false;
-      return;
-    }
-
-    // Do not auto-push entries imported from Original until user clicks Sync
-    if (skipNextCloudPushRef.current) {
-      skipNextCloudPushRef.current = false;
       return;
     }
 
@@ -1321,46 +1265,6 @@ export default function App() {
           cloudStatus={cloudStatus}
         />
 
-        {/* Local Bridge Pending Sync Banner (when entries imported from Original) */}
-        {hasPendingBridgeSync && (
-          <div className="bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 text-white text-xs px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-md z-20 no-print">
-            <div className="flex items-center gap-2">
-              <Cloud className="w-4 h-4 text-amber-300 shrink-0" />
-              <span className="font-bold">
-                Original (Local) se nayi entry auto-add ho gayi hai! Database (Firebase) par update karne ke liye Sync button dabayein.
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                disabled={isSyncing}
-                onClick={async () => {
-                  setIsSyncing(true);
-                  try {
-                    await pushDataToCloud(data, 'Synced from Original', 'Imported local entries synced to Firebase');
-                    await fetch('/__local-bridge/ack', { method: 'POST' }).catch(() => {});
-                    hasPendingBridgeSyncRef.current = false;
-                    setHasPendingBridgeSync(false);
-                    showToast('Original ki entries Firebase database par sync ho gayin! ☁️✓');
-                  } finally {
-                    setIsSyncing(false);
-                  }
-                }}
-                className="bg-white hover:bg-slate-100 text-indigo-900 font-black px-3.5 py-1.5 rounded-xl text-xs transition cursor-pointer shadow-xs flex items-center gap-1.5"
-              >
-                <Cloud className="w-3.5 h-3.5 text-indigo-600" />
-                <span>{isSyncing ? 'Syncing...' : 'Sync to Database'}</span>
-              </button>
-              <button
-                onClick={() => setHasPendingBridgeSync(false)}
-                className="text-white/80 hover:text-white p-1 rounded-lg cursor-pointer"
-                title="Dismiss banner"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* Automatic Safety Backup Reminder Banner */}
         {backupReminder.isDue && !dismissReminder && (
           <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white text-xs px-4 py-2 flex items-center justify-between shadow-md z-20">
@@ -1692,17 +1596,9 @@ export default function App() {
         }}
         onForceSyncNow={async () => {
           setIsSyncing(true);
-          try {
-            await pushDataToCloud(data, 'Manual Force Sync', 'Synchronized manually from active device');
-            if (import.meta.env?.DEV) {
-              await fetch('/__local-bridge/ack', { method: 'POST' }).catch(() => {});
-            }
-            hasPendingBridgeSyncRef.current = false;
-            setHasPendingBridgeSync(false);
-            showToast('کلاؤڈ کے ساتھ کامیابی سے ہم آہنگ ہو گیا! ☁️✓');
-          } finally {
-            setIsSyncing(false);
-          }
+          await pushDataToCloud(data, 'Manual Force Sync', 'Synchronized manually from active device');
+          setIsSyncing(false);
+          showToast('کلاؤڈ کے ساتھ کامیابی سے ہم آہنگ ہو گیا! ☁️✓');
         }}
         isSyncing={isSyncing}
       />
